@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Kosmik Himoya</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background-color: #050510;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+            background: radial-gradient(circle at center, #0d1128 0%, #03040a 100%);
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.15);
+            cursor: crosshair;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .stat-box {
+            background: rgba(15, 20, 45, 0.7);
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            padding: 10px 20px;
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+            backdrop-filter: blur(5px);
+        }
+
+        .stat-box span {
+            color: #00f3ff;
+            text-shadow: 0 0 10px #00f3ff;
+        }
+
+        #health-bar-container {
+            width: 200px;
+            height: 14px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 7px;
+            overflow: hidden;
+            margin-top: 6px;
+            border: 1px solid rgba(255, 0, 85, 0.5);
+        }
+
+        #health-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff0055, #ff5588);
+            box-shadow: 0 0 10px #ff0055;
+            transition: width 0.2s ease;
+        }
+
+        #modal {
+            position: absolute;
+            background: rgba(10, 14, 35, 0.88);
+            border: 2px solid #00f3ff;
+            border-radius: 20px;
+            padding: 40px 50px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(0, 243, 255, 0.3), inset 0 0 20px rgba(0, 243, 255, 0.1);
+            backdrop-filter: blur(10px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        #modal.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.9);
+        }
+
+        h1 {
+            font-size: 38px;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00f3ff, #ff00aa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        p {
+            color: #a0b0d0;
+            margin-bottom: 25px;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+
+        #final-score {
+            font-size: 28px;
+            color: #fff;
+            margin-bottom: 25px;
+            display: none;
+        }
+
+        #final-score span {
+            color: #ff00aa;
+            font-weight: bold;
+            text-shadow: 0 0 15px #ff00aa;
+        }
+
+        button {
+            background: linear-gradient(45deg, #00f3ff, #0066ff);
+            border: none;
+            color: #fff;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.8);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <div class="stat-box">
+            OCHKO: <span id="score-el">0</span>
+        </div>
+        <div class="stat-box">
+            QALQON KUCHI
+            <div id="health-bar-container">
+                <div id="health-bar"></div>
+            </div>
+        </div>
+        <div class="stat-box">
+            REKORD: <span id="high-score-el">0</span>
+        </div>
+    </div>
+
+    <div id="modal">
+        <h1 id="modal-title">Neon Himoya</h1>
+        <p id="modal-desc">Markazdagi yadroni dushmanlardan himoya qiling!<br>Otish uchun <b>Sichqonchani bosing</b> yoki bosib turing.</p>
+        <div id="final-score">To'plangan ochko: <span id="final-score-val">0</span></div>
+        <button id="start-btn">O'yinni Boshlash</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const scoreEl = document.getElementById('score-el');
+        const highScoreEl = document.getElementById('high-score-el');
+        const healthBar = document.getElementById('health-bar');
+        const modal = document.getElementById('modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const finalScoreDiv = document.getElementById('final-score');
+        const finalScoreVal = document.getElementById('final-score-val');
+        const startBtn = document.getElementById('start-btn');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let highScore = localStorage.getItem('neonDefenseHigh') || 0;
+        highScoreEl.textContent = highScore;
+
+        // Web Audio API (ovoz effektlari uchun)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(freq, type, duration, vol = 0.1) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + duration);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // O'yin obyektlari
+        class Player {
+            constructor(x, y, radius, color) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.angle = 0;
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // Tashqi nur
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius + 8, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(0, 243, 255, 0.3)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Asosiy yadro
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 20;
+                ctx.fill();
+
+                // Qurol stvoli
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(this.radius - 5, -5, 18, 10);
+                ctx.restore();
+            }
+        }
+
+        class Projectile {
+            constructor(x, y, radius, color, velocity) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.velocity = velocity;
+            }
+            draw() {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 15;
+                ctx.fill();
+                ctx.restore();
+            }
+            update() {
+                this.draw();
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+            }
+        }
+
+        class Enemy {
+            constructor(x, y, radius, color, velocity, hp) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.velocity = velocity;
+                this.hp = hp;
+                this.spin = 0;
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.spin);
+                ctx.beginPath();
+                // Ko'pburchak shaklida chizish
+                const sides = this.hp > 1 ? 6 : 4;
+                for (let i = 0; i < sides; i++) {
+                    const angle = (i * 2 * Math.PI) / sides;
+                    const px = Math.cos(angle) * this.radius;
+                    const py = Math.sin(angle) * this.radius;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 3;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 15;
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.fill();
+                ctx.restore();
+            }
+            update() {
+                this.draw();
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.spin += 0.03;
+            }
+        }
+
+        class Particle {
+            constructor(x, y, radius, color, velocity) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.velocity = velocity;
+                this.alpha = 1;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.restore();
+            }
+            update() {
+                this.draw();
+                this.velocity.x *= 0.97;
+                this.velocity.y *= 0.97;
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.alpha -= 0.025;
+            }
+        }
+
+        // Orqa fondagi yulduzlar
+        const stars = Array.from({ length: 80 }, () => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            size: Math.random() * 2,
+            alpha: Math.random()
+        }));
+
+        let player;
+        let projectiles = [];
+        let enemies = [];
+        let particles = [];
+        let score = 0;
+        let health = 100;
+        let gameActive = false;
+        let animationId;
+        let spawnInterval;
+        let isMouseDown = false;
+        let mousePos = { x: canvas.width / 2, y: canvas.height / 2 };
+        let lastShotTime = 0;
+
+        function init() {
+            player = new Player(canvas.width / 2, canvas.height / 2, 22, '#00f3ff');
+            projectiles = [];
+            enemies = [];
+            particles = [];
+            score = 0;
+            health = 100;
+            scoreEl.textContent = score;
+            healthBar.style.width = '100%';
+        }
+
+        function spawnEnemies() {
+            let spawnRate = 1100;
+            spawnInterval = setInterval(() => {
+                if (!gameActive) return;
+
+                const isBig = Math.random() < 0.25;
+                const radius = isBig ? 28 : Math.random() * 10 + 14;
+                let x, y;
+
+                if (Math.random() < 0.5) {
+                    x = Math.random() < 0.5 ? 0 - radius : canvas.width + radius;
+                    y = Math.random() * canvas.height;
+                } else {
+                    x = Math.random() * canvas.width;
+                    y = Math.random() < 0.5 ? 0 - radius : canvas.height + radius;
+                }
+
+                const colors = ['#ff0055', '#ff9900', '#aa00ff', '#00ff88'];
+                const color = isBig ? '#ff0055' : colors[Math.floor(Math.random() * colors.length)];
+                const angle = Math.atan2(player.y - y, player.x - x);
+                const speed = isBig ? 1.3 : (1.8 + Math.min(score / 1500, 2.5));
+
+                const velocity = {
+                    x: Math.cos(angle) * speed,
+                    y: Math.sin(angle) * speed
+                };
+
+                enemies.push(new Enemy(x, y, radius, color, velocity, isBig ? 3 : 1));
+            }, spawnRate);
+        }
+
+        function shoot() {
+            const now = Date.now();
+            if (now - lastShotTime < 130) return; // Otish tezligi chegarasi
+            lastShotTime = now;
+
+            const angle = Math.atan2(mousePos.y - player.y, mousePos.x - player.x);
+            const velocity = {
+                x: Math.cos(angle) * 10,
+                y: Math.sin(angle) * 10
+            };
+
+            projectiles.push(new Projectile(
+                player.x + Math.cos(angle) * 28,
+                player.y + Math.sin(angle) * 28,
+                5,
+                '#00f3ff',
+                velocity
+            ));
+            playSound(520, 'triangle', 0.12, 0.08);
+        }
+
+        function createExplosion(x, y, color, count = 15) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(
+                    x,
+                    y,
+                    Math.random() * 3 + 1,
+                    color,
+                    {
+                        x: (Math.random() - 0.5) * (Math.random() * 8),
+                        y: (Math.random() - 0.5) * (Math.random() * 8)
+                    }
+                ));
+            }
+        }
+
+        function animate() {
+            if (!gameActive) return;
+            animationId = requestAnimationFrame(animate);
+
+            // Iz qoldiruvchi fon effekti (Motion Blur)
+            ctx.fillStyle = 'rgba(5, 8, 22, 0.25)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Yulduzlarni chizish
+            stars.forEach(star => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+                ctx.fillRect(star.x, star.y, star.size, star.size);
+            });
+
+            if (isMouseDown) shoot();
+
+            player.angle = Math.atan2(mousePos.y - player.y, mousePos.x - player.x);
+            player.draw();
+
+            // Zarrachalarni yangilash
+            particles.forEach((particle, index) => {
+                if (particle.alpha <= 0) {
+                    particles.splice(index, 1);
+                } else {
+                    particle.update();
+                }
+            });
+
+            // O'qlarni yangilash
+            projectiles.forEach((proj, index) => {
+                proj.update();
+                if (
+                    proj.x + proj.radius < 0 ||
+                    proj.x - proj.radius > canvas.width ||
+                    proj.y + proj.radius < 0 ||
+                    proj.y - proj.radius > canvas.height
+                ) {
+                    setTimeout(() => projectiles.splice(index, 1), 0);
+                }
+            });
+
+            // Dushmanlarni yangilash
+            enemies.forEach((enemy, eIndex) => {
+                enemy.update();
+
+                // O'yinchiga tegishini tekshirish
+                const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                if (distToPlayer - enemy.radius - player.radius < 1) {
+                    createExplosion(enemy.x, enemy.y, enemy.color, 20);
+                    playSound(120, 'sawtooth', 0.3, 0.2);
+                    enemies.splice(eIndex, 1);
+
+                    health -= 20;
+                    healthBar.style.width = `${Math.max(0, health)}%`;
+
+                    if (health <= 0) {
+                        endGame();
+                    }
+                }
+
+                // O'q tegishini tekshirish
+                projectiles.forEach((proj, pIndex) => {
+                    const dist = Math.hypot(proj.x - enemy.x, proj.y - enemy.y);
+                    if (dist - enemy.radius - proj.radius < 1) {
+                        createExplosion(proj.x, proj.y, enemy.color, 8);
+                        projectiles.splice(pIndex, 1);
+                        enemy.hp -= 1;
+
+                        if (enemy.hp <= 0) {
+                            createExplosion(enemy.x, enemy.y, enemy.color, 20);
+                            playSound(240, 'sine', 0.2, 0.15);
+                            score += enemy.radius > 25 ? 30 : 10;
+                            scoreEl.textContent = score;
+                            enemies.splice(eIndex, 1);
+                        } else {
+                            enemy.radius -= 4;
+                            playSound(350, 'square', 0.1, 0.08);
+                        }
+                    }
+                });
+            });
+        }
+
+        function endGame() {
+            gameActive = false;
+            cancelAnimationFrame(animationId);
+            clearInterval(spawnInterval);
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('neonDefenseHigh', highScore);
+                highScoreEl.textContent = highScore;
+            }
+
+            modalTitle.textContent = "O'yin Tugadi!";
+            modalDesc.textContent = "Yadro himoyasi buzildi. Yana bir bor urinib ko'rasizmi?";
+            finalScoreVal.textContent = score;
+            finalScoreDiv.style.display = 'block';
+            startBtn.textContent = "Qayta O'ynash";
+            modal.classList.remove('hidden');
+        }
+
+        // Boshqaruv hodisalari
+        window.addEventListener('mousemove', (e) => {
+            mousePos.x = e.clientX;
+            mousePos.y = e.clientY;
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.tagName !== 'BUTTON') {
+                isMouseDown = true;
+                if (gameActive) shoot();
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isMouseDown = false;
+        });
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (player) {
+                player.x = canvas.width / 2;
+                player.y = canvas.height / 2;
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            init();
+            gameActive = true;
+            modal.classList.add('hidden');
+            animate();
+            spawnEnemies();
+        });
+    </script>
+</body>
+</html>
